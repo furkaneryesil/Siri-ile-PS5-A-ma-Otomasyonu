@@ -1,0 +1,16 @@
+{
+  "name": "ps5-local-api",
+  "version": "1.0.0",
+  "description": "Yerel ağdan PS5'i açıp kapatan küçük REST API + web panel (playactor tabanlı)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "login": "playactor login"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "playactor": "^0.4.1"
+  }
+}
