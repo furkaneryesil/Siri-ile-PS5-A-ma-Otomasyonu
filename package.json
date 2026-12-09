@@ -1,16 +1,17 @@
 {
   "name": "ps5-local-api",
   "version": "1.0.0",
-  "description": "Yerel ağdan PS5'i açıp kapatan küçük REST API + web panel (playactor tabanlı)",
+  "description": "PSN hesab\u0131yla PS5'e Remote Play kayd\u0131 yap\u0131p onu yerel a\u011fdan uyku modundan uyand\u0131ran web panel (harici k\u00fct\u00fcphanesiz)",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js",
-    "login": "playactor login"
+    "start": "node server.js"
   },
   "license": "MIT",
   "dependencies": {
     "dotenv": "^16.4.5",
-    "express": "^4.19.2",
-    "playactor": "^0.4.1"
+    "express": "^4.19.2"
+  },
+  "engines": {
+    "node": ">=18"
   }
 }

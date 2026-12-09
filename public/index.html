@@ -1,21 +1,77 @@
 <!doctype html>
 <html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PS5 Kontrol</title>
+<title>PS5 Panel</title>
 <style>
 body{font-family:system-ui;background:#0b0f1a;color:#fff;display:grid;place-items:center;min-height:100vh;margin:0}
-.c{text-align:center}h1{font-weight:600}#s{opacity:.8;margin-bottom:24px}
-button{font-size:18px;padding:14px 28px;margin:6px;border:0;border-radius:12px;cursor:pointer;color:#fff}
-.on{background:#0070d1}.off{background:#444}
-</style></head><body><div class="c">
-<h1>PS5 Kontrol</h1><div id="s">Durum: ...</div>
-<button class="on" onclick="cmd('on')">Aç</button><button class="off" onclick="cmd('off')">Kapat</button>
+.card{background:#141a2b;padding:32px;border-radius:18px;width:min(360px,86vw);text-align:center;box-shadow:0 10px 40px #0006}
+h1{font-weight:600;margin:0 0 8px}p{color:#aab3cc;font-size:14px;line-height:1.5}
+input{width:100%;box-sizing:border-box;padding:12px;margin:8px 0;border-radius:10px;border:1px solid #2a3350;background:#0b0f1a;color:#fff;font-size:16px;text-align:center}
+button{font-size:17px;padding:13px;width:100%;margin-top:10px;border:0;border-radius:12px;cursor:pointer;color:#fff;background:#0070d1}
+button:disabled{opacity:.5}.gray{background:#3a3f4f}.link{background:none;color:#8a93ad;font-size:13px}
+.err{color:#ff6b6b;font-size:14px;min-height:18px}.screen{display:none}.screen.on{display:block}.steps{font-size:12px;color:#6c7590;margin-bottom:14px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#666;margin-right:8px}.g{background:#2ecc71}.o{background:#f39c12}
+</style></head><body><div class="card">
+
+<div class="screen" id="s-login">
+  <div class="steps">Adım 1 / 2</div>
+  <h1>🎮 PlayStation girişi</h1>
+  <p>Aşağıdaki düğmeyle Sony'nin giriş sayfasını aç ve PSN hesabına giriş yap. Sayfada <b>"redirect"</b> yazısını görünce adres çubuğundaki linkin tamamını kopyalayıp buraya yapıştır.</p>
+  <button onclick="openLogin()">PlayStation ile giriş yap</button>
+  <input id="url" placeholder="https://remoteplay.dl.playstation.net/...">
+  <div class="err" id="e-login"></div>
+  <button class="gray" onclick="send('login',{url:val('url')})">Devam</button>
+</div>
+
+<div class="screen" id="s-pin">
+  <div class="steps">Adım 2 / 2</div>
+  <h1>PS5 ile eşleştir</h1>
+  <p id="hi"></p>
+  <p>PS5'te <b>Ayarlar → Sistem → Uzaktan Oynatma → Cihazı Bağla</b> yolunu aç ve ekranda çıkan 8 haneli kodu gir.</p>
+  <input id="pin" inputmode="numeric" maxlength="9" placeholder="12345678">
+  <div class="err" id="e-pin"></div>
+  <button onclick="send('pin',{pin:val('pin')})">Eşleştir</button>
+  <button class="link" onclick="reset()">Baştan başla</button>
+</div>
+
+<div class="screen" id="s-panel">
+  <h1>🎮 <span id="nm">PS5</span></h1>
+  <p><span class="dot" id="d"></span><span id="t">Kontrol ediliyor...</span></p>
+  <button id="wake" onclick="wake()">Uyandır</button>
+  <div class="err" id="e-wake"></div>
+  <button class="link" onclick="reset()">PSN bağlantısını kaldır</button>
+</div>
+
 </div><script>
-const key = new URLSearchParams(location.search).get('key') || localStorage.getItem('k') || '';
-if (key) localStorage.setItem('k', key);
-const h = { 'x-api-key': key };
-async function status(){ try{ const r = await (await fetch('/api/status',{headers:h})).json();
-  document.getElementById('s').textContent = 'Durum: ' + ({on:'Açık',standby:'Dinlenme modu',off:'Kapalı'}[r.state] || r.error); }catch(e){} }
-async function cmd(c){ document.getElementById('s').textContent='Gönderiliyor...';
-  await fetch('/api/'+c,{method:'POST',headers:h}); setTimeout(status,3000); }
-status(); setInterval(status,15000);
+const $ = (id) => document.getElementById(id), val = (id) => $(id).value;
+let loginUrl, timer;
+function show(s){ document.querySelectorAll('.screen').forEach(e => e.classList.toggle('on', e.id === 's-'+s)); }
+async function j(p, body){
+  const r = await fetch('/api/'+p, body ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)} : {});
+  return r.json();
+}
+async function init(){
+  const s = await j('setup'); loginUrl = s.loginUrl;
+  if (s.onlineId) $('hi').textContent = 'Merhaba ' + s.onlineId + ' 👋';
+  if (s.nickname) $('nm').textContent = s.nickname;
+  if (s.paired) return panel();
+  show(s.step);
+}
+function openLogin(){ window.open(loginUrl, 'psn', 'width=480,height=720'); }
+async function send(kind, body){
+  const btns = document.querySelectorAll('#s-'+kind+' button'); btns.forEach(b => b.disabled = true);
+  $('e-'+kind).textContent = kind === 'pin' ? 'PS5 ile eşleştiriliyor...' : 'PlayStation sunucularıyla doğrulanıyor...';
+  const r = await j('setup/'+kind, body); btns.forEach(b => b.disabled = false);
+  $('e-'+kind).textContent = r.error || ''; if (!r.error) init();
+}
+async function reset(){ if (!confirm('PSN bağlantısı kaldırılsın mı?')) return; clearInterval(timer); await j('setup/reset', {}); init(); }
+
+const L = { on:['Açık','g'], standby:['Uyku modunda','o'], off:['Kapalı / ulaşılamıyor',''] };
+async function status(){ try{ const { state } = await j('status'); const [t,c] = L[state];
+  $('t').textContent = t; $('d').className = 'dot '+c; $('wake').disabled = state === 'on'; }catch(e){} }
+function panel(){ show('panel'); status(); clearInterval(timer); timer = setInterval(status, 10000); }
+async function wake(){
+  $('t').textContent = 'Uyandırılıyor...'; const r = await j('wake', {});
+  $('e-wake').textContent = r.error || ''; setTimeout(status, 5000); setTimeout(status, 15000);
+}
+init();
 </script></body></html>
